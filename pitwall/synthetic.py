@@ -9,12 +9,15 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from .model import start_phase
+
 TRUE_PARAMS = {
     "base": 81.0,
     "fuel_s_per_lap": 0.055,
     "compound_offset": {"SOFT": -0.6, "MEDIUM": 0.0, "HARD": 0.45},
     "deg": {"SOFT": 0.085, "MEDIUM": 0.045, "HARD": 0.025},
     "pit_loss": 22.5,
+    "start_penalty": 0.8,
 }
 
 STRATEGIES = [
@@ -49,6 +52,7 @@ def make_race(n_drivers: int = 16, total_laps: int = 53, seed: int = 0, sc_laps=
                     + P["fuel_s_per_lap"] * (total_laps - lap)
                     + P["compound_offset"][c]
                     + P["deg"][c] * age
+                    + P["start_penalty"] * float(start_phase(lap))
                     + rng.normal(0, 0.18)
                 )
                 if rng.random() < 0.05:  # trafic

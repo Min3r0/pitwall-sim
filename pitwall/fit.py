@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 
 from .data import clean_laps, estimate_pit_loss, total_laps
-from .model import LapTimeModel, fit_lap_model
+from .model import START_PHASE_LAPS, LapTimeModel, fit_lap_model
 from .plots import save_control_figure
 from .sources import DEFAULT_SOURCE, SOURCES, load_race_laps
 
@@ -39,6 +39,7 @@ def print_report(fit: RaceFit, title: str) -> None:
     print(f"\n=== {title} ===")
     print(f"Tours propres utilisés : {m.n_laps} / {fit.laps['LapTimeS'].notna().sum()}")
     print(f"Effet carburant : {m.fuel_s_per_lap:.3f} s par tour de carburant (≈ {m.fuel_s_per_kg:.3f} s/kg)")
+    print(f"Pénalité de début de course : {m.start_penalty:+.2f} s au 1er tour, nulle après {START_PHASE_LAPS} tours")
     print(f"Perte au stand (médiane de {len(pit['detail'])} arrêts) : {pit['median']:.1f} s")
     print(f"Erreur moyenne du modèle : {m.mae:.3f} s/tour (écart-type {m.residual_std:.3f} s)")
     print(m.summary().to_string(index=False))

@@ -1,8 +1,6 @@
-"""Chargement des données de course avec FastF1 et nettoyage des tours."""
+"""Nettoyage des tours et mesure de la perte au stand, quelle que soit la source."""
 
 from __future__ import annotations
-
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -10,28 +8,6 @@ import pandas as pd
 DRY_COMPOUNDS = ("SOFT", "MEDIUM", "HARD")
 # Codes TrackStatus FastF1 : 4 = Safety Car, 5 = drapeau rouge, 6/7 = VSC
 NEUTRALISED = set("4567")
-
-DEFAULT_CACHE = Path.home() / ".cache" / "pitwall-fastf1"
-
-
-def load_race(year: int, gp: str | int, cache_dir: str | Path = DEFAULT_CACHE):
-    """Charge la course (session 'R') d'un Grand Prix. Retourne la session FastF1."""
-    import fastf1
-
-    cache_dir = Path(cache_dir)
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    fastf1.Cache.configure(cache_dir=str(cache_dir))
-    session = fastf1.get_session(year, gp, "R")
-    session.load(telemetry=False, weather=False, messages=False)
-    return session
-
-
-def laps_frame(session) -> pd.DataFrame:
-    """Tours de la session en DataFrame simple, avec le temps au tour en secondes."""
-    laps = pd.DataFrame(session.laps).copy()
-    laps["LapTimeS"] = laps["LapTime"].dt.total_seconds()
-    laps["TrackStatus"] = laps["TrackStatus"].fillna("").astype(str)
-    return laps
 
 
 def _is_green(status: str) -> bool:

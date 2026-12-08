@@ -2,6 +2,7 @@
 
 Exemples :
     python -m pitwall.fit --year 2025 --gp Monza --driver LEC
+    python -m pitwall.fit --year 2025 --gp Monza --source fastf1   # compte F1TV requis
     python -m pitwall.fit --demo            # course factice, sans Internet
 """
 
@@ -13,9 +14,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from .data import clean_laps, estimate_pit_loss, laps_frame, load_race, total_laps
+from .data import clean_laps, estimate_pit_loss, total_laps
 from .model import LapTimeModel, fit_lap_model
 from .plots import save_control_figure
+from .sources import DEFAULT_SOURCE, SOURCES, load_race_laps
 
 
 @dataclass
@@ -50,6 +52,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--year", type=int, default=2025)
     ap.add_argument("--gp", default="Monza", help="Nom ou numéro de manche")
+    ap.add_argument(
+        "--source", choices=SOURCES, default=DEFAULT_SOURCE, help="openf1 (gratuit) ou fastf1 (compte F1TV)"
+    )
     ap.add_argument("--driver", default=None, help="Code pilote (LEC, VER...)")
     ap.add_argument("--quadratic", action="store_true", help="Dégradation non linéaire (falaise)")
     ap.add_argument("--fuel", type=float, default=None, help="Fixer l'effet carburant (s/tour)")
@@ -64,7 +69,7 @@ def load_laps(args: argparse.Namespace) -> tuple[pd.DataFrame, str]:
 
         return make_race(), "Demo"
     gp = int(args.gp) if str(args.gp).isdigit() else args.gp
-    return laps_frame(load_race(args.year, gp)), f"{args.year} {args.gp}"
+    return load_race_laps(args.year, gp, source=args.source), f"{args.year} {args.gp}"
 
 
 def main(argv=None) -> None:

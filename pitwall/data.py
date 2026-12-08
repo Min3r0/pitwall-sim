@@ -1,4 +1,5 @@
 """Chargement des données de course avec FastF1 et nettoyage des tours."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -70,24 +71,35 @@ def estimate_pit_loss(laps: pd.DataFrame, window: int = 4) -> dict:
     Retourne la médiane sur tous les arrêts et le détail.
     """
     clean = clean_laps(laps)
-    rows = []
+    by_key = laps.set_index(["Driver", "LapNumber"])
     in_laps = laps[laps["PitInTime"].notna() & laps["LapTimeS"].notna()]
-    for _, lap in in_laps.iterrows():
-        drv, n = lap["Driver"], lap["LapNumber"]
-        out = laps[(laps["Driver"] == drv) & (laps["LapNumber"] == n + 1)]
-        if out.empty or pd.isna(out["LapTimeS"].iloc[0]):
-            continue
-        out = out.iloc[0]
-        if not (_is_green(lap["TrackStatus"]) and _is_green(out["TrackStatus"])):
-            continue
-        ref = clean[(clean["Driver"] == drv) & (clean["LapNumber"].between(n - window, n + 1 + window))]
-        if len(ref) < 2:
-            continue
-        loss = lap["LapTimeS"] + out["LapTimeS"] - 2 * ref["LapTimeS"].median()
-        rows.append({"Driver": drv, "Lap": int(n), "PitLossS": float(loss)})
+    rows = []
+    for _, in_lap in in_laps.iterrows():
+        loss = _single_stop_loss(in_lap, by_key, clean, window)
+        if loss is not None:
+            rows.append({"Driver": in_lap["Driver"], "Lap": int(in_lap["LapNumber"]), "PitLossS": loss})
     detail = pd.DataFrame(rows, columns=["Driver", "Lap", "PitLossS"])
     median = float(detail["PitLossS"].median()) if len(detail) else float("nan")
     return {"median": median, "detail": detail}
+
+
+def _single_stop_loss(in_lap: pd.Series, by_key: pd.DataFrame, clean: pd.DataFrame, window: int) -> float | None:
+    """Perte d'un arrêt, ou None s'il n'est pas mesurable (neutralisation, données manquantes)."""
+    driver, lap_no = in_lap["Driver"], in_lap["LapNumber"]
+    key = (driver, lap_no + 1)
+    if key not in by_key.index:
+        return None
+    out_lap = by_key.loc[key]
+    if isinstance(out_lap, pd.DataFrame):  # doublon éventuel dans les données
+        out_lap = out_lap.iloc[0]
+    if pd.isna(out_lap["LapTimeS"]):
+        return None
+    if not (_is_green(in_lap["TrackStatus"]) and _is_green(out_lap["TrackStatus"])):
+        return None
+    nearby = clean[(clean["Driver"] == driver) & clean["LapNumber"].between(lap_no - window, lap_no + 1 + window)]
+    if len(nearby) < 2:
+        return None
+    return float(in_lap["LapTimeS"] + out_lap["LapTimeS"] - 2 * nearby["LapTimeS"].median())
 
 
 def total_laps(laps: pd.DataFrame) -> int:

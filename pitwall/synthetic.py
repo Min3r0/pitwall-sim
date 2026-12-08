@@ -3,6 +3,7 @@
 Les paramètres « vrais » sont connus, ce qui permet de vérifier que
 l'ajustement les retrouve.
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -34,7 +35,7 @@ def make_race(n_drivers: int = 16, total_laps: int = 53, seed: int = 0, sc_laps=
         pace = rng.normal(0, 0.35)
         strat = STRATEGIES[i % len(STRATEGIES)]
         stints, left = [], total_laps
-        for k, (c, n) in enumerate(strat):
+        for c, n in strat:
             n = left if n is None else n + int(rng.integers(-2, 3))
             stints.append((c, n))
             left -= n
@@ -43,9 +44,11 @@ def make_race(n_drivers: int = 16, total_laps: int = 53, seed: int = 0, sc_laps=
             for age in range(1, n + 1):
                 lap += 1
                 t = (
-                    P["base"] + pace
+                    P["base"]
+                    + pace
                     + P["fuel_s_per_lap"] * (total_laps - lap)
-                    + P["compound_offset"][c] + P["deg"][c] * age
+                    + P["compound_offset"][c]
+                    + P["deg"][c] * age
                     + rng.normal(0, 0.18)
                 )
                 if rng.random() < 0.05:  # trafic

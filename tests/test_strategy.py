@@ -87,9 +87,23 @@ def test_best_one_stop_uses_the_safety_car(race):
     assert best.loc[0, "strategy"].pit_laps[0] in SC_LAPS
 
 
-def test_undercut_scan_window(race):
+def test_undercut_scan_covers_both_real_stops(race):
     laps, _ = race
-    scan = undercut_scan(_ctx(race), laps, rival="D04", window=3)
-    rival_lap = real_strategy(laps, "D04").pit_laps[0]
-    assert set(scan["Arrêt au tour"]) <= set(range(rival_lap - 3, rival_lap + 4))
-    assert {"Écart sur le rival (s)", "Place finale"} <= set(scan.columns)
+    ctx = _ctx(race)
+    scan = undercut_scan(ctx, laps, rival="D04", window=2)
+    own, rival = ctx.real_strategy.pit_laps[0], real_strategy(laps, "D04").pit_laps[0]
+    tested = set(scan["Arrêt au tour"])
+    assert {own, rival} <= tested
+    assert tested == set(range(min(own, rival) - 2, max(own, rival) + 3))
+    assert scan.loc[scan["Arrêt au tour"] == own, "Réel"].item() == "←"
+
+
+def test_undercut_gap_sign_matches_finishing_order(race):
+    laps, _ = race
+    ctx = _ctx(race)
+    scan = undercut_scan(ctx, laps, rival="D04", window=2)
+    rival_finish = ctx.rival_times[-1, ctx.rivals.index("D04")]
+    for row in scan.itertuples(index=False):
+        ahead = row[3] > 0
+        finish = row[6]
+        assert ahead == (finish < rival_finish)

@@ -96,9 +96,11 @@ Comment la course est simulée :
 - Stratégies testées : 1 ou 2 arrêts, tous les tours d'arrêt possibles (relais
   d'au moins 6 tours), au moins deux mélanges différents (règlement).
 
-L'**undercut** avance ou retarde le 1er arrêt du pilote autour de l'arrêt réel
-du rival, et donne l'écart sur ce rival deux tours après que les deux se sont
-arrêtés (positif = devant), ainsi que la place finale.
+L'**undercut** déplace le 1er arrêt du pilote sur une fenêtre qui couvre son
+vrai arrêt et celui du rival (± 4 tours). Pour chaque tour, il indique s'il
+s'agit d'un undercut (arrêt avant le rival) ou d'un overcut (après), l'écart au
+rival à l'arrivée (positif = devant) et la place finale. La flèche ← marque le
+vrai tour d'arrêt.
 
 Limites de cette version : les rivaux ne réagissent pas à la stratégie du
 pilote, il n'y a pas de météo, et le pilote garde son vrai départ.

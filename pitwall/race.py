@@ -57,7 +57,7 @@ def main(argv=None) -> None:
 
         rival = args.rival or car_ahead(ctx, real)
         if rival and ctx.real_strategy.stops:
-            print(f"\nUndercut / overcut sur {rival} :")
+            print(f"\nUndercut / overcut sur {rival} (← = vrai tour d'arrêt, écart > 0 = devant {rival}) :")
             print(undercut_scan(ctx, laps, rival).to_string(index=False))
 
 

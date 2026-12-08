@@ -39,3 +39,15 @@ def test_predict_is_vectorised():
     t = m.predict("D00", "SOFT", np.arange(1, 6), np.arange(10, 15))
     assert t.shape == (5,)
     assert np.all(np.diff(t) < 0.1)  # usure vs carburant : quasi plat pour le soft
+
+
+def test_predict_frame_matches_predict():
+    laps, m = _fit()
+    sample = clean_laps(laps).head(50)
+    expected = [m.predict(r.Driver, r.Compound, r.TyreLife, r.LapNumber) for r in sample.itertuples()]
+    assert np.allclose(m.predict_frame(sample), expected)
+
+
+def test_summary_has_one_row_per_compound():
+    _, m = _fit()
+    assert list(m.summary()["Pneu"]) == ["SOFT", "MEDIUM", "HARD"]

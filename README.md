@@ -21,6 +21,31 @@ source .venv/bin/activate        # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
+### Connexion au compte Formula 1 (obligatoire)
+
+Depuis octobre 2026, Formula 1 exige une authentification pour ses données de
+chronométrage, y compris pour les courses passées. FastF1 (≥ 3.9) demande donc
+de se connecter avec un compte **F1TV Access** (ou une offre supérieure). Un
+compte F1 gratuit ne suffit pas. Voir la [documentation FastF1](https://docs.fastf1.dev/api_reference/accounts_auth.html).
+
+Au premier chargement, FastF1 demande l'e-mail puis le mot de passe dans le
+terminal (le mot de passe ne s'affiche pas pendant la saisie, c'est normal).
+On peut aussi se connecter à l'avance :
+
+```bash
+python -m fastf1 auth f1tv --authenticate   # se connecter
+python -m fastf1 auth f1tv --status         # vérifier la connexion
+```
+
+Le jeton est gardé en local environ 4 jours, puis il faut se reconnecter.
+FastF1 n'enregistre jamais le mot de passe. Les données déjà téléchargées
+restent dans le cache et se rechargent sans connexion.
+
+**Sécurité :** ne mets jamais ton identifiant ni ton mot de passe dans le code,
+dans un fichier du dépôt ou dans un `.env` committé. Si tu préfères les
+variables d'environnement `F1_USERNAME` / `F1_PASSWORD`, définis-les seulement
+dans ton terminal.
+
 ### Utilisation
 
 ```bash

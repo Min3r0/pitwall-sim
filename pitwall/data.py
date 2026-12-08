@@ -20,7 +20,7 @@ def load_race(year: int, gp: str | int, cache_dir: str | Path = DEFAULT_CACHE):
 
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    fastf1.Cache.enable_cache(str(cache_dir))
+    fastf1.Cache.configure(cache_dir=str(cache_dir))
     session = fastf1.get_session(year, gp, "R")
     session.load(telemetry=False, weather=False, messages=False)
     return session

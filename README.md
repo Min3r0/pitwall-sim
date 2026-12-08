@@ -144,3 +144,12 @@ on choisit la source, la saison, le Grand Prix et le pilote. Trois onglets :
 
 `http://localhost:8501/?source=demo` ouvre directement la course factice, sans
 Internet. Les calculs sont mis en cache : changer d'onglet ou de rival est instantané.
+
+## Travaux à venir
+
+- **Étape 4 : saison complète.** Lancer la recherche de stratégie sur toutes les
+  courses d'une saison pour un pilote, et afficher le bilan des places gagnées.
+- **Stratégie sur piste mouillée (prioritaire, gros chantier).** Modéliser les
+  intermédiaires et les pneus pluie, puis simuler le moment du passage
+  inters ↔ slicks. Pour l'instant, un pilote ayant roulé sur pneus pluie est
+  signalé « pluie » et n'est pas simulé.

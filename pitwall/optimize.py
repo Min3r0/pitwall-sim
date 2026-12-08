@@ -7,8 +7,7 @@ import pandas as pd
 from .simulate import RaceContext, SimResult, simulate
 from .strategy import MAX_STOPS, Strategy, generate_strategies, real_strategy
 
-UNDERCUT_WINDOW = 6  # tours testés avant et après l'arrêt réel du rival
-GAP_CHECK_LAPS_AFTER_STOP = 2  # écart mesuré 2 tours après le dernier des deux arrêts
+UNDERCUT_WINDOW = 4  # marge (tours) autour des vrais arrêts du pilote et du rival
 
 
 def evaluate(ctx: RaceContext, strategies) -> pd.DataFrame:
@@ -36,37 +35,54 @@ def _row(result: SimResult, real: SimResult) -> dict:
 
 
 def undercut_scan(ctx: RaceContext, laps: pd.DataFrame, rival: str, window: int = UNDERCUT_WINDOW) -> pd.DataFrame:
-    """Avance ou retarde le 1er arrêt du pilote autour de l'arrêt réel d'un rival.
+    """Déplace le 1er arrêt du pilote et mesure l'effet sur un rival.
 
-    Écart > 0 : le pilote est devant le rival deux tours après que les deux se
-    sont arrêtés. Undercut = s'arrêter avant le rival ; overcut = s'arrêter après.
+    Les tours testés couvrent le vrai arrêt du pilote ET celui du rival, avec
+    `window` tours de marge de chaque côté. Pour chaque tour d'arrêt :
+        - Situation : undercut (arrêt avant le rival), overcut (après) ou même tour ;
+        - Écart au rival à l'arrivée : > 0 = le pilote finit devant le rival.
+    Toutes les lignes sont mesurées au même endroit (l'arrivée), donc comparables.
     """
     if rival not in ctx.rivals:
         raise ValueError(f"Rival {rival} absent de la course.")
-    rival_stop = real_strategy(laps, rival).pit_laps
-    if not rival_stop:
+    if not ctx.real_strategy.pit_laps:
+        raise ValueError(f"{ctx.driver} ne s'est pas arrêté : rien à déplacer.")
+    rival_stops = real_strategy(laps, rival).pit_laps
+    if not rival_stops:
         raise ValueError(f"{rival} ne s'est pas arrêté : pas d'undercut possible.")
-    rival_lap = rival_stop[0]
-    rival_times = ctx.rival_times[:, ctx.rivals.index(rival)]
 
-    base = ctx.real_strategy
+    own_lap, rival_lap = ctx.real_strategy.pit_laps[0], rival_stops[0]
+    rival_finish = ctx.rival_times[-1, ctx.rivals.index(rival)]
+    first, last = min(own_lap, rival_lap) - window, max(own_lap, rival_lap) + window
+
     rows = []
-    for pit_lap in range(rival_lap - window, rival_lap + window + 1):
-        strategy = _with_first_stop(base, pit_lap)
+    for pit_lap in range(first, last + 1):
+        strategy = _with_first_stop(ctx.real_strategy, pit_lap)
         if strategy is None or not strategy.is_legal(ctx.total_laps, min_stint=1):
             continue
         result = simulate(ctx, strategy)
-        check_lap = min(max(pit_lap, rival_lap) + GAP_CHECK_LAPS_AFTER_STOP, ctx.total_laps)
+        gap = rival_finish - result.finish_time
         rows.append(
             {
                 "Arrêt au tour": pit_lap,
-                "Tours vs rival": pit_lap - rival_lap,
-                "Écart sur le rival (s)": round(rival_times[check_lap] - result.end_times[check_lap], 2),
+                "Situation": _situation(pit_lap, rival_lap),
+                "Réel": "←" if pit_lap == own_lap else "",
+                "Écart au rival à l'arrivée (s)": round(gap, 2),
+                "Devant le rival": "oui" if gap > 0 else "non",
                 "Place finale": result.position,
                 "Temps (s)": round(result.finish_time, 2),
             }
         )
     return pd.DataFrame(rows)
+
+
+def _situation(pit_lap: int, rival_lap: int) -> str:
+    delta = pit_lap - rival_lap
+    if delta < 0:
+        return f"undercut ({-delta} t. avant)"
+    if delta > 0:
+        return f"overcut ({delta} t. après)"
+    return "même tour"
 
 
 def _with_first_stop(strategy: Strategy, pit_lap: int) -> Strategy | None:

@@ -26,11 +26,31 @@ mesurée sur les vrais arrêts : tour d'entrée + tour de sortie − 2 × rythme
 
 ### Installation
 
-```bash
+Toujours dans un environnement virtuel `.venv` (déjà ignoré par git), pour ne
+rien installer dans le Python du système.
+
+**Windows (PowerShell)**
+
+```powershell
 python -m venv .venv
-source .venv/bin/activate        # Windows : .venv\Scripts\activate
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+
+Si PowerShell refuse d'exécuter `Activate.ps1`, autorise les scripts locaux une
+fois pour ton compte :
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+**Linux / macOS**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Le préfixe `(.venv)` dans le terminal indique que l'environnement est actif.
+Pour le quitter : `deactivate`.
 
 ### Connexion au compte Formula 1 (seulement avec `--source fastf1`)
 

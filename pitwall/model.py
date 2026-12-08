@@ -68,6 +68,8 @@ class LapTimeModel:
 
     def tyre_penalty(self, compound: str, tyre_age) -> np.ndarray:
         """Écart vs un medium neuf, carburant exclu."""
+        if compound not in self.deg:
+            raise ValueError(f"Pas assez de tours propres en {compound} pour modéliser ce pneu.")
         age = np.asarray(tyre_age, dtype=float)
         return self.compound_offset[compound] + self.deg[compound] * age + self.deg2[compound] * age**2
 

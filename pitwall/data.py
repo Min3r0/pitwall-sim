@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 DRY_COMPOUNDS = ("SOFT", "MEDIUM", "HARD")
+WET_COMPOUNDS = ("INTERMEDIATE", "WET")
 # Codes TrackStatus FastF1 : 4 = Safety Car, 5 = drapeau rouge, 6/7 = VSC
 NEUTRALISED = set("4567")
 
@@ -80,3 +81,9 @@ def _single_stop_loss(in_lap: pd.Series, by_key: pd.DataFrame, clean: pd.DataFra
 
 def total_laps(laps: pd.DataFrame) -> int:
     return int(np.nanmax(laps["LapNumber"]))
+
+
+def wet_laps_by_driver(laps: pd.DataFrame) -> dict[str, int]:
+    """Nombre de tours roulés en intermédiaires ou pneus pluie, par pilote concerné."""
+    wet = laps[laps["Compound"].isin(WET_COMPOUNDS)]
+    return {str(d): int(n) for d, n in wet.groupby("Driver").size().items()}

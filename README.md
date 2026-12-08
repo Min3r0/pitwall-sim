@@ -145,10 +145,32 @@ on choisit la source, la saison, le Grand Prix et le pilote. Trois onglets :
 `http://localhost:8501/?source=demo` ouvre directement la course factice, sans
 Internet. Les calculs sont mis en cache : changer d'onglet ou de rival est instantané.
 
+## Étape 4 : saison complète
+
+```bash
+python -m pitwall.season --year 2025 --driver LEC
+```
+
+Pour chaque course de la saison : stratégie et place réelles, meilleure
+stratégie trouvée, places et points gagnés (barème 25-18-15-12-10-8-6-4-2-1,
+hors sprints). Le bilan final additionne les points réels et optimaux.
+
+- Les courses où le pilote a roulé sur pneus pluie, ou était absent, sont
+  listées mais ignorées dans le bilan.
+- Chaque course calculée est gardée en cache (`~/.cache/pitwall-results`) :
+  relancer la saison ne recalcule que les nouvelles courses. Une erreur de
+  chargement n'est pas mise en cache, elle sera retentée.
+- Pour aller plus vite, seul un tour d'arrêt sur deux est testé (`--lap-step 1`
+  pour tous les tester).
+
+Dans l'app, l'onglet **Saison** fait la même chose avec une barre de progression,
+un graphique place réelle / place optimale et le tableau complet. Compter
+quelques minutes pour une première saison complète.
+
+![Onglet Saison](docs/apercu-saison.png)
+
 ## Travaux à venir
 
-- **Étape 4 : saison complète.** Lancer la recherche de stratégie sur toutes les
-  courses d'une saison pour un pilote, et afficher le bilan des places gagnées.
 - **Stratégie sur piste mouillée (prioritaire, gros chantier).** Modéliser les
   intermédiaires et les pneus pluie, puis simuler le moment du passage
   inters ↔ slicks. Pour l'instant, un pilote ayant roulé sur pneus pluie est

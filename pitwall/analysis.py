@@ -6,10 +6,10 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from ..fit import RaceFit, fit_race
-from ..optimize import best_strategies, undercut_scan
-from ..simulate import RaceContext, SimResult, prepare_race, simulate
-from ..strategy import MAX_STOPS, Strategy
+from .fit import RaceFit, fit_race
+from .optimize import best_strategies, undercut_scan
+from .simulate import RaceContext, SimResult, prepare_race, simulate
+from .strategy import MAX_STOPS, Strategy
 
 
 @dataclass

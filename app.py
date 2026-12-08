@@ -10,9 +10,10 @@ from datetime import date
 import pandas as pd
 import streamlit as st
 
+from pitwall.analysis import Analysis, analyse, drivers_by_finish, undercut
 from pitwall.dashboard import charts, theme
-from pitwall.dashboard.analysis import Analysis, analyse, drivers_by_finish, undercut
 from pitwall.data import wet_laps_by_driver
+from pitwall.season import SEASON_LAP_STEP, ResultCache, analyse_season, season_summary
 from pitwall.simulate import UnsupportedRaceError
 from pitwall.sources import load_race_laps
 from pitwall.sources.openf1_source import list_races
@@ -22,6 +23,7 @@ from pitwall.synthetic import make_race
 FIRST_OPENF1_SEASON = 2023
 SOURCES = {"OpenF1 (gratuit)": "openf1", "FastF1 (compte F1TV)": "fastf1", "Démo (course factice)": "demo"}
 DEMO_RACE = "Course factice"
+DEMO_SEASON = [f"Course factice {i}" for i in range(1, 7)]
 
 st.set_page_config(page_title="Pitwall · Stratégie F1", page_icon="🏁", layout="wide")
 theme.register_plotly_template()
@@ -195,6 +197,68 @@ def _car_ahead(a: Analysis) -> str | None:
     return max(ahead)[1] if ahead else None
 
 
+def _season_races(p: dict) -> list[str]:
+    return DEMO_SEASON if p["source"] == "demo" else cached_races(p["year"])
+
+
+def _season_loader(p: dict):
+    if p["source"] == "demo":
+        return lambda year, gp: make_race(seed=DEMO_SEASON.index(gp))
+    return lambda year, gp: load_race_laps(year, gp, source=p["source"])
+
+
+def tab_season(p: dict) -> None:
+    driver = p["driver"]
+    key = ("season", p["source"], p["year"], driver)
+    races = _season_races(p)
+    st.markdown(
+        f"Meilleure stratégie de **{driver}** sur les **{len(races)} courses** de la saison. "
+        "Les courses déjà calculées sont gardées en cache : seule la première analyse est longue."
+    )
+    if st.button(f"Analyser la saison de {driver}", type="primary"):
+        bar = st.progress(0.0, text="Préparation…")
+        st.session_state[key] = analyse_season(
+            p["year"],
+            driver,
+            races,
+            _season_loader(p),
+            source=p["source"],
+            lap_step=SEASON_LAP_STEP,
+            cache=ResultCache(),
+            progress=lambda i, n, gp: bar.progress((i - 1) / n, text=f"{gp} ({i}/{n})"),
+        )
+        bar.empty()
+    table = st.session_state.get(key)
+    if table is None:
+        return
+    s = season_summary(table)
+    cols = st.columns(4)
+    cols[0].markdown(card("Points réels", str(s["points réels"]), "sur les courses analysées"), unsafe_allow_html=True)
+    cols[1].markdown(
+        card("Points optimaux", str(s["points optimaux"]), f"+{s['points optimaux'] - s['points réels']} points"),
+        unsafe_allow_html=True,
+    )
+    cols[2].markdown(
+        card("Places gagnées", f"+{s['places gagnées']}", f"{s['courses améliorées']} course(s) améliorée(s)"),
+        unsafe_allow_html=True,
+    )
+    cols[3].markdown(
+        card("Courses analysées", str(s["courses analysées"]), f"{s['courses ignorées']} ignorée(s) (pluie, absence…)"),
+        unsafe_allow_html=True,
+    )
+    show(charts.season_positions(table))
+    st.dataframe(
+        table,
+        hide_index=True,
+        use_container_width=True,
+        column_config={
+            "Place réelle": st.column_config.NumberColumn(format="P%d"),
+            "Meilleure place": st.column_config.NumberColumn(format="P%d"),
+            "Temps gagné (s)": st.column_config.NumberColumn(format="%.1f"),
+        },
+    )
+
+
 def tab_model(a: Analysis) -> None:
     m = a.fit.model
     cols = st.columns(3)
@@ -226,13 +290,15 @@ def main() -> None:
     header(p, a)
     kpis(a)
     st.write("")
-    strategy, under, model = st.tabs(["Stratégie", "Undercut", "Modèle"])
+    strategy, under, model, season = st.tabs(["Stratégie", "Undercut", "Modèle", "Saison"])
     with strategy:
         tab_strategy(a, p["laps"])
     with under:
         tab_undercut(p, a)
     with model:
         tab_model(a)
+    with season:
+        tab_season(p)
 
 
 main()

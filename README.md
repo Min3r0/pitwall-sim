@@ -1,6 +1,17 @@
 # pitwall-sim
 
-Simulateur de stratégie de course F1 à partir de vraies données (FastF1).
+Simulateur de stratégie de course F1 à partir de vraies données.
+
+## Sources de données
+
+| Source | Accès | Saisons | Option |
+|---|---|---|---|
+| [OpenF1](https://openf1.org) (par défaut) | gratuit, sans compte | 2023 et après | `--source openf1` |
+| [FastF1](https://docs.fastf1.dev) | compte **F1TV Access** payant | 2018 et après | `--source fastf1` |
+
+Les deux sources sont converties au même format de tours, donc le modèle et le
+simulateur ne dépendent pas de la source. Les réponses OpenF1 sont gardées en
+cache dans `~/.cache/pitwall-openf1` : une course déjà chargée ne refait aucun appel.
 
 ## Étape 1 : modèle de temps au tour
 
@@ -21,7 +32,7 @@ source .venv/bin/activate        # Windows : .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### Connexion au compte Formula 1 (obligatoire)
+### Connexion au compte Formula 1 (seulement avec `--source fastf1`)
 
 Depuis octobre 2026, Formula 1 exige une authentification pour ses données de
 chronométrage, y compris pour les courses passées. FastF1 (≥ 3.9) demande donc
@@ -49,14 +60,15 @@ dans ton terminal.
 ### Utilisation
 
 ```bash
-python -m pitwall.fit --year 2025 --gp Monza --driver LEC
+python -m pitwall.fit --year 2025 --gp Monza --driver LEC                  # OpenF1
+python -m pitwall.fit --year 2025 --gp Monza --driver LEC --source fastf1  # F1TV
 python -m pitwall.fit --year 2025 --gp 5 --quadratic       # manche n°5, dégradation non linéaire
 python -m pitwall.fit --demo                               # course factice, sans Internet
 python -m pytest -q                                        # tests
 ```
 
-Le premier chargement d'une course prend environ une minute, ensuite elle est
-en cache (`~/.cache/pitwall-fastf1`). Le graphique de contrôle est écrit dans `outputs/`.
+Le premier chargement d'une course prend quelques secondes à une minute, ensuite
+elle est en cache. Le graphique de contrôle est écrit dans `outputs/`.
 
 Si l'effet carburant estimé paraît absurde (négatif ou > 0,1 s/tour), fixe-le
 avec `--fuel 0.06`.

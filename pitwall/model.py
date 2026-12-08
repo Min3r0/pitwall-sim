@@ -18,7 +18,6 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import least_squares
 
 from .data import DRY_COMPOUNDS
 
@@ -26,6 +25,17 @@ REF_COMPOUND = "MEDIUM"
 FUEL_KG_START = 100.0  # charge max réglementaire, pour convertir en s/kg
 ROBUST_SCALE_S = 0.5  # au-delà de cet écart (s), un tour pèse moins dans l'ajustement
 REQUIRED_COLUMNS = ["LapTimeS", "Compound", "TyreLife", "LapNumber", "Driver"]
+
+# Début de course : trafic serré, pneus et freins à mettre en température.
+# Pénalité qui décroît linéairement jusqu'à zéro au tour START_PHASE_LAPS + 1.
+START_PHASE_LAPS = 6
+
+# A priori sur l'écart entre mélanges (s vs medium neuf). Il ne compte que pour
+# PRIOR_WEIGHT_LAPS tours : il l'emporte seulement quand un pneu a peu de données.
+COMPOUND_PRIOR_OFFSET = {"SOFT": -0.5, "MEDIUM": 0.0, "HARD": 0.4}
+PRIOR_WEIGHT_LAPS = 20.0
+MIN_RELIABLE_LAPS = 80  # en dessous, les chiffres d'un pneu sont signalés peu fiables
+IRLS_ITERATIONS = 20
 
 
 @dataclass
@@ -37,6 +47,8 @@ class LapTimeModel:
     deg: dict[str, float]
     deg2: dict[str, float]
     driver_offset: dict[str, float]
+    start_penalty: float = 0.0
+    laps_per_compound: dict[str, int] = field(default_factory=dict)
     residual_std: float = float("nan")
     mae: float = float("nan")
     n_laps: int = 0
@@ -60,13 +72,17 @@ class LapTimeModel:
         return self.compound_offset[compound] + self.deg[compound] * age + self.deg2[compound] * age**2
 
     def predict(self, driver: str | None, compound: str, tyre_age, lap) -> np.ndarray:
-        remaining = self.total_laps - np.asarray(lap, dtype=float)
+        lap = np.asarray(lap, dtype=float)
         return (
             self.base
             + self.driver_pace(driver)
-            + self.fuel_s_per_lap * remaining
+            + self.fuel_s_per_lap * (self.total_laps - lap)
+            + self.start_penalty * start_phase(lap)
             + self.tyre_penalty(compound, tyre_age)
         )
+
+    def is_reliable(self, compound: str) -> bool:
+        return self.laps_per_compound.get(compound, 0) >= MIN_RELIABLE_LAPS
 
     def predict_frame(self, laps: pd.DataFrame) -> np.ndarray:
         """Prédit chaque ligne d'un DataFrame de tours (colonnes FastF1)."""
@@ -82,6 +98,8 @@ class LapTimeModel:
             [
                 {
                     "Pneu": c,
+                    "Tours": self.laps_per_compound.get(c, 0),
+                    "Fiable": "oui" if self.is_reliable(c) else "non (peu de tours)",
                     "Écart vs medium (s)": round(self.compound_offset[c], 3),
                     "Dégradation (s/tour)": round(self.deg[c], 4),
                     "Dégradation² (s/tour²)": round(self.deg2[c], 5),
@@ -91,6 +109,12 @@ class LapTimeModel:
                 for c in self.compounds
             ]
         )
+
+
+def start_phase(lap) -> np.ndarray:
+    """1 au premier tour, puis décroît jusqu'à 0 après START_PHASE_LAPS tours."""
+    lap = np.asarray(lap, dtype=float)
+    return np.clip((START_PHASE_LAPS + 1 - lap) / START_PHASE_LAPS, 0.0, 1.0)
 
 
 @dataclass
@@ -114,7 +138,7 @@ def _build_design(df: pd.DataFrame, total_laps: int, quadratic: bool, fixed_fuel
     age = df["TyreLife"].to_numpy(float)
     remaining = total_laps - df["LapNumber"].to_numpy(float)
 
-    columns: dict[str, np.ndarray] = {"base": np.ones(len(df))}
+    columns: dict[str, np.ndarray] = {"base": np.ones(len(df)), "start": start_phase(df["LapNumber"])}
     if fixed_fuel is None:
         columns["fuel"] = remaining
     else:
@@ -139,9 +163,37 @@ def _build_design(df: pd.DataFrame, total_laps: int, quadratic: bool, fixed_fuel
     )
 
 
-def _robust_solve(X: np.ndarray, y: np.ndarray) -> np.ndarray:
-    start, *_ = np.linalg.lstsq(X, y, rcond=None)
-    return least_squares(lambda b: X @ b - y, start, loss="soft_l1", f_scale=ROBUST_SCALE_S).x
+def _prior_rows(design: _Design) -> tuple[np.ndarray, np.ndarray]:
+    """Pseudo-observations qui tirent l'écart de chaque pneu vers l'a priori."""
+    rows, targets = [], []
+    for c in design.compounds:
+        name = f"off:{c}"
+        if name in design.names:
+            row = np.zeros(len(design.names))
+            row[design.names.index(name)] = 1.0
+            rows.append(row)
+            targets.append(COMPOUND_PRIOR_OFFSET[c] - COMPOUND_PRIOR_OFFSET[design.ref_compound])
+    return np.array(rows).reshape(-1, len(design.names)), np.array(targets)
+
+
+def _robust_solve(design: _Design) -> np.ndarray:
+    """Moindres carrés repondérés (Huber) avec a priori sur les écarts de pneus.
+
+    Les tours très éloignés du modèle (trafic, erreur) perdent du poids à chaque
+    itération ; les pseudo-observations d'a priori gardent un poids fixe.
+    """
+    X, y = design.X, design.y
+    P, p_target = _prior_rows(design)
+    weights = np.ones(len(y))
+    beta = np.zeros(X.shape[1])
+    for _ in range(IRLS_ITERATIONS):
+        sw = np.sqrt(weights)[:, None]
+        A = np.vstack([X * sw, P * np.sqrt(PRIOR_WEIGHT_LAPS)])
+        b = np.concatenate([y * sw[:, 0], p_target * np.sqrt(PRIOR_WEIGHT_LAPS)])
+        beta, *_ = np.linalg.lstsq(A, b, rcond=None)
+        residuals = np.abs(X @ beta - y)
+        weights = np.minimum(1.0, ROBUST_SCALE_S / np.maximum(residuals, 1e-9))
+    return beta
 
 
 def fit_lap_model(
@@ -157,7 +209,7 @@ def fit_lap_model(
     """
     df = clean.dropna(subset=REQUIRED_COLUMNS)
     design = _build_design(df, total_laps, quadratic, fuel_s_per_lap)
-    beta = _robust_solve(design.X, design.y)
+    beta = _robust_solve(design)
     p = dict(zip(design.names, beta, strict=True))
     residuals = design.X @ beta - design.y
 
@@ -173,6 +225,8 @@ def fit_lap_model(
         deg={c: float(p[f"deg:{c}"]) for c in design.compounds},
         deg2={c: float(p.get(f"deg2:{c}", 0.0)) for c in design.compounds},
         driver_offset={d: float(v - median_pace) for d, v in raw_pace.items()},
+        start_penalty=float(p["start"]),
+        laps_per_compound=df["Compound"].value_counts().astype(int).to_dict(),
         residual_std=float(np.std(residuals)),
         mae=float(np.mean(np.abs(residuals))),
         n_laps=len(df),

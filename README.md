@@ -104,3 +104,23 @@ vrai tour d'arrêt.
 
 Limites de cette version : les rivaux ne réagissent pas à la stratégie du
 pilote, il n'y a pas de météo, et le pilote garde son vrai départ.
+
+## Étape 3 : tableau de bord
+
+```bash
+streamlit run app.py
+```
+
+L'app s'ouvre dans le navigateur (http://localhost:8501). Dans la barre latérale,
+on choisit la source, la saison, le Grand Prix et le pilote. Trois onglets :
+
+- **Stratégie** : relais réels vs optimaux, temps au tour, position tour par tour,
+  classement des meilleures stratégies ;
+- **Undercut** : choix du rival (par défaut la voiture devant), écart à l'arrivée
+  selon le tour d'arrêt ;
+- **Modèle** : carburant, pénalité de départ, précision et courbes de dégradation.
+
+![Onglet Stratégie](docs/apercu-strategie.png)
+
+`http://localhost:8501/?source=demo` ouvre directement la course factice, sans
+Internet. Les calculs sont mis en cache : changer d'onglet ou de rival est instantané.

@@ -78,10 +78,16 @@ def _params_hash(params: dict) -> str:
 # --------------------------------------------------------------------------- séance
 
 
+def list_races(year: int, fetch: Fetcher | None = None) -> list[dict]:
+    """Courses (hors sprints) de la saison, dans l'ordre du calendrier."""
+    fetch = fetch or OpenF1Client()
+    races = [s for s in fetch("sessions", {"year": year, "session_name": "Race"}) if not s.get("is_cancelled")]
+    return sorted(races, key=lambda s: s["date_start"])
+
+
 def find_race_session(year: int, gp: str | int, fetch: Fetcher) -> dict:
     """Trouve la course (pas le sprint) par numéro de manche ou par nom de lieu/pays."""
-    races = [s for s in fetch("sessions", {"year": year, "session_name": "Race"}) if not s.get("is_cancelled")]
-    races.sort(key=lambda s: s["date_start"])
+    races = list_races(year, fetch)
     if not races:
         raise OpenF1Error(f"Aucune course trouvée pour {year}.")
     if isinstance(gp, int) or str(gp).isdigit():

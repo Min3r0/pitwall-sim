@@ -24,5 +24,6 @@ def load_race_laps(year: int, gp: str | int, cache_dir: str | Path = DEFAULT_CAC
 def _to_common_format(laps) -> pd.DataFrame:
     df = pd.DataFrame(laps).copy()
     df["LapTimeS"] = df["LapTime"].dt.total_seconds()
+    df["RaceTimeS"] = df["Time"].dt.total_seconds()  # heure de séance à la fin du tour
     df["TrackStatus"] = df["TrackStatus"].fillna("").astype(str)
     return df

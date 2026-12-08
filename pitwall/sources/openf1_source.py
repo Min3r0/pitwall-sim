@@ -134,6 +134,7 @@ def build_laps(
     )
     df["Driver"] = df["DriverNumber"].map(acronyms).fillna(df["DriverNumber"].astype(str))
     df["LapTime"] = pd.to_timedelta(df["LapTimeS"], unit="s")
+    df["RaceTimeS"] = _race_time_at_lap_end(laps)
     df = df.join(_tyre_info(df, stints))
 
     pit_in = _pit_in_keys(pits)
@@ -144,6 +145,21 @@ def build_laps(
     df["TrackStatus"] = df["LapNumber"].astype(int).map(status_by_lap).fillna(GREEN)
     df["Deleted"] = False
     return df.sort_values(["Driver", "LapNumber"]).reset_index(drop=True)
+
+
+def _race_time_at_lap_end(laps: pd.DataFrame) -> pd.Series:
+    """Temps de course (s) à la fin de chaque tour, depuis une même origine pour tous.
+
+    La fin d'un tour est le début du suivant ; pour le dernier tour on ajoute sa durée.
+    Le temps du 1er tour, souvent absent dans OpenF1, n'est donc pas nécessaire.
+    """
+    starts = pd.to_datetime(laps["date_start"], utc=True, format="ISO8601")
+    order = laps.assign(_start=starts).sort_values(["driver_number", "lap_number"])
+    next_start = order.groupby("driver_number")["_start"].shift(-1)
+    own_end = order["_start"] + pd.to_timedelta(pd.to_numeric(order["lap_duration"], errors="coerce"), unit="s")
+    end = next_start.fillna(own_end)
+    origin = starts.min()
+    return ((end - origin).dt.total_seconds()).reindex(laps.index).to_numpy()
 
 
 def _tyre_info(df: pd.DataFrame, stints: pd.DataFrame) -> pd.DataFrame:

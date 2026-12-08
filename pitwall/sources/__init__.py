@@ -12,6 +12,7 @@ LAP_COLUMNS = [
     "LapNumber",
     "LapTime",
     "LapTimeS",
+    "RaceTimeS",  # temps écoulé à la fin du tour, origine commune à tous les pilotes
     "Compound",
     "TyreLife",
     "Stint",

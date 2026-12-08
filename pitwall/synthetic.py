@@ -20,6 +20,8 @@ TRUE_PARAMS = {
     "start_penalty": 0.8,
 }
 
+GRID_GAP_S = 0.4  # écart sur la grille entre deux voitures consécutives
+
 STRATEGIES = [
     [("MEDIUM", 20), ("HARD", None)],
     [("SOFT", 14), ("HARD", None)],
@@ -42,7 +44,7 @@ def make_race(n_drivers: int = 16, total_laps: int = 53, seed: int = 0, sc_laps=
             n = left if n is None else n + int(rng.integers(-2, 3))
             stints.append((c, n))
             left -= n
-        lap = 0
+        lap, elapsed = 0, GRID_GAP_S * i
         for s_idx, (c, n) in enumerate(stints, start=1):
             for age in range(1, n + 1):
                 lap += 1
@@ -68,12 +70,14 @@ def make_race(n_drivers: int = 16, total_laps: int = 53, seed: int = 0, sc_laps=
                     t += P["pit_loss"] * 0.55
                 if lap == 1:
                     t += 6
+                elapsed += t
                 rows.append(
                     {
                         "Driver": drv,
                         "LapNumber": float(lap),
                         "LapTime": pd.Timedelta(seconds=t),
                         "LapTimeS": t,
+                        "RaceTimeS": elapsed,
                         "Compound": c,
                         "TyreLife": float(age),
                         "Stint": float(s_idx),

@@ -12,6 +12,8 @@ import streamlit as st
 
 from pitwall.dashboard import charts, theme
 from pitwall.dashboard.analysis import Analysis, analyse, drivers_by_finish, undercut
+from pitwall.data import wet_laps_by_driver
+from pitwall.simulate import UnsupportedRaceError
 from pitwall.sources import load_race_laps
 from pitwall.sources.openf1_source import list_races
 from pitwall.strategy import MAX_STOPS
@@ -82,7 +84,13 @@ def sidebar() -> dict:
             year = st.selectbox("Saison", seasons, index=1 if len(seasons) > 1 else 0)
             gp = st.selectbox("Grand Prix", _races_or_stop(year))
         laps = _laps_or_stop(source, year, gp)
-        driver = st.selectbox("Pilote", drivers_by_finish(laps))
+        wet = wet_laps_by_driver(laps)
+        driver = st.selectbox(
+            "Pilote",
+            drivers_by_finish(laps),
+            format_func=lambda d: f"{d}  ·  pluie ({wet[d]} t.)" if d in wet else d,
+            help="Les pilotes marqués « pluie » ont roulé en intermédiaires : non simulables pour l'instant.",
+        )
         with st.expander("Options de recherche"):
             max_stops = st.radio("Arrêts maximum", [1, 2], index=MAX_STOPS - 1, horizontal=True)
             lap_step = st.select_slider("Pas entre deux tours d'arrêt testés", [1, 2, 3], value=1)
@@ -209,6 +217,9 @@ def main() -> None:
     try:
         with st.spinner("Simulation de toutes les stratégies…"):
             a = cached_analysis(p["source"], p["year"], p["gp"], p["driver"], p["max_stops"], p["lap_step"])
+    except UnsupportedRaceError as exc:
+        st.warning(f"**Course non simulable pour {p['driver']}.** {exc}")
+        st.stop()
     except ValueError as exc:
         st.error(f"Analyse impossible pour {p['driver']} : {exc}")
         st.stop()

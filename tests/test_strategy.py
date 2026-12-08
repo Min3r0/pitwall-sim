@@ -5,7 +5,14 @@ import pytest
 
 from pitwall.fit import fit_race
 from pitwall.optimize import best_strategies, undercut_scan
-from pitwall.simulate import FOLLOW_GAP_S, OVERTAKE_DELTA_S, _resolve_traffic, prepare_race, simulate
+from pitwall.simulate import (
+    FOLLOW_GAP_S,
+    OVERTAKE_DELTA_S,
+    UnsupportedRaceError,
+    _resolve_traffic,
+    prepare_race,
+    simulate,
+)
 from pitwall.strategy import Strategy, generate_strategies, real_strategy
 from pitwall.synthetic import make_race
 
@@ -107,3 +114,21 @@ def test_undercut_gap_sign_matches_finishing_order(race):
         ahead = row[3] > 0
         finish = row[6]
         assert ahead == (finish < rival_finish)
+
+
+def test_wet_tyre_driver_is_refused_with_clear_error(race):
+    laps, fit = race
+    wet = laps.copy()
+    first_laps = (wet["Driver"] == "D05") & (wet["LapNumber"] <= 5)
+    wet.loc[first_laps, "Compound"] = "INTERMEDIATE"
+    with pytest.raises(UnsupportedRaceError, match="intermédiaires"):
+        prepare_race(wet, fit.model, fit.pit_loss["median"], "D05")
+    prepare_race(wet, fit.model, fit.pit_loss["median"], "D00")  # un pilote resté au sec passe
+
+
+def test_unmodelled_dry_compound_is_refused(race):
+    laps, fit = race
+    model = fit.model
+    reduced = type(model)(**{**model.__dict__, "deg": {k: v for k, v in model.deg.items() if k != "HARD"}})
+    with pytest.raises(UnsupportedRaceError, match="hard"):
+        prepare_race(laps, reduced, fit.pit_loss["median"], "D00")

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-from .data import NEUTRALISED, total_laps
+from .data import NEUTRALISED, total_laps, wet_laps_by_driver
 from .model import LapTimeModel
 from .strategy import Strategy, real_strategy
 
@@ -27,6 +27,10 @@ OVERTAKE_DELTA_S = 0.6
 FOLLOW_GAP_S = 0.4
 SC_PIT_LOSS_FACTOR = 0.55
 CALIBRATION_ROUNDS = 3
+
+
+class UnsupportedRaceError(ValueError):
+    """Course que le simulateur ne sait pas encore traiter (pluie, pneu non modélisé)."""
 
 
 @dataclass
@@ -67,6 +71,7 @@ def prepare_race(laps: pd.DataFrame, model: LapTimeModel, pit_loss: float, drive
     table = table.reindex(range(n_laps + 1))
     if driver not in table:
         raise ValueError(f"Pilote {driver} absent de la course.")
+    check_supported(laps, driver, model)
     own = laps[laps["Driver"] == driver].sort_values("LapNumber")
     first_age = own["TyreLife"].dropna()
     ctx = RaceContext(
@@ -84,6 +89,26 @@ def prepare_race(laps: pd.DataFrame, model: LapTimeModel, pit_loss: float, drive
     )
     _calibrate(ctx)
     return ctx
+
+
+def check_supported(laps: pd.DataFrame, driver: str, model: LapTimeModel) -> None:
+    """Refuse proprement les cas hors du modèle, au lieu de planter plus loin.
+
+    - Pilote ayant roulé en intermédiaires / pluie : le modèle n'est ajusté que sur
+      piste sèche, il ne sait pas prédire ces tours.
+    - Pilote ayant utilisé un pneu sec sans assez de tours propres pour le modéliser.
+    """
+    wet = wet_laps_by_driver(laps).get(driver, 0)
+    if wet:
+        raise UnsupportedRaceError(
+            f"{driver} a roulé {wet} tours en intermédiaires ou pneus pluie. Le simulateur ne gère "
+            "pour l'instant que les stratégies sur piste sèche."
+        )
+    for compound in real_strategy(laps, driver).compounds:
+        if compound not in model.deg:
+            raise UnsupportedRaceError(
+                f"Pas assez de tours propres en {compound.lower()} dans cette course pour modéliser ce pneu."
+            )
 
 
 def _neutral_lap_times(laps: pd.DataFrame) -> dict[int, float]:

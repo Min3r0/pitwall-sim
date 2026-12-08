@@ -1,0 +1,41 @@
+import numpy as np
+
+from pitwall.data import clean_laps, estimate_pit_loss, total_laps
+from pitwall.model import fit_lap_model
+from pitwall.synthetic import TRUE_PARAMS, make_race
+
+
+def _fit(seed=0):
+    laps = make_race(seed=seed)
+    return laps, fit_lap_model(clean_laps(laps), total_laps(laps))
+
+
+def test_clean_laps_drops_pit_sc_and_first_lap():
+    laps = make_race()
+    clean = clean_laps(laps)
+    assert (clean["LapNumber"] > 1).all()
+    assert clean["PitInTime"].isna().all() and clean["PitOutTime"].isna().all()
+    assert (clean["TrackStatus"] == "1").all()
+
+
+def test_fit_recovers_true_parameters():
+    _, m = _fit()
+    P = TRUE_PARAMS
+    assert abs(m.fuel_s_per_lap - P["fuel_s_per_lap"]) < 0.01
+    for c in ("SOFT", "MEDIUM", "HARD"):
+        assert abs(m.deg[c] - P["deg"][c]) < 0.01, c
+        assert abs(m.compound_offset[c] - P["compound_offset"][c]) < 0.15, c
+    assert m.mae < 0.25
+
+
+def test_pit_loss_estimate():
+    laps, _ = _fit()
+    pit = estimate_pit_loss(laps)
+    assert abs(pit["median"] - TRUE_PARAMS["pit_loss"]) < 1.0
+
+
+def test_predict_is_vectorised():
+    _, m = _fit()
+    t = m.predict("D00", "SOFT", np.arange(1, 6), np.arange(10, 15))
+    assert t.shape == (5,)
+    assert np.all(np.diff(t) < 0.1)  # usure vs carburant : quasi plat pour le soft

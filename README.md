@@ -72,3 +72,33 @@ elle est en cache. Le graphique de contrôle est écrit dans `outputs/`.
 
 Si l'effet carburant estimé paraît absurde (négatif ou > 0,1 s/tour), fixe-le
 avec `--fuel 0.06`.
+
+## Étape 2 : simulation de course et recherche de stratégie
+
+```bash
+python -m pitwall.race --year 2025 --gp Monza --driver LEC              # meilleures stratégies + undercut sur la voiture devant
+python -m pitwall.race --year 2025 --gp Monza --driver LEC --rival NOR  # undercut sur un rival précis
+python -m pitwall.race --year 2025 --gp Monza --driver LEC --lap-step 2 # recherche plus rapide
+python -m pitwall.race --demo --driver D05                              # course factice
+```
+
+Comment la course est simulée :
+
+- Les **rivaux** refont exactement leur vraie course (temps de passage réels).
+- Le **pilote choisi** garde son vrai 1er tour, puis chaque tour vient du modèle
+  de l'étape 1 selon la stratégie testée (pneu, âge du pneu, carburant).
+- Sous **Safety Car / VSC**, il roule au temps réel du peloton et un arrêt coûte
+  environ moitié moins cher.
+- **Dépassement** : il faut être au moins 0,6 s plus rapide que la voiture devant
+  sur le tour ; sinon on reste derrière, à 0,4 s.
+- Le modèle est **calibré** pour que la vraie stratégie du pilote redonne son vrai
+  temps de course. Les autres stratégies sont donc comparées à armes égales.
+- Stratégies testées : 1 ou 2 arrêts, tous les tours d'arrêt possibles (relais
+  d'au moins 6 tours), au moins deux mélanges différents (règlement).
+
+L'**undercut** avance ou retarde le 1er arrêt du pilote autour de l'arrêt réel
+du rival, et donne l'écart sur ce rival deux tours après que les deux se sont
+arrêtés (positif = devant), ainsi que la place finale.
+
+Limites de cette version : les rivaux ne réagissent pas à la stratégie du
+pilote, il n'y a pas de météo, et le pilote garde son vrai départ.

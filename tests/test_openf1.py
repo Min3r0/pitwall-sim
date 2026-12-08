@@ -35,8 +35,12 @@ N_LAPS = 12
 PIT_LAP = 5  # tour d'entrée aux stands du pilote 16
 
 
+BASE_TIME = pd.Timestamp("2025-09-07T13:03:00", tz="UTC")
+
+
 def _laps():
     rows = []
+    elapsed = {16: 0.0, 1: 0.5}
     for number in (16, 1):
         for lap in range(1, N_LAPS + 1):
             t = 85.0 + 0.05 * lap
@@ -44,10 +48,13 @@ def _laps():
                 t += 10
             if number == 16 and lap == PIT_LAP + 1:
                 t += 12
+            start = BASE_TIME + pd.Timedelta(seconds=elapsed[number])
+            elapsed[number] += 86.0 if lap == 1 else t
             rows.append(
                 {
                     "driver_number": number,
                     "lap_number": lap,
+                    "date_start": start.isoformat(),
                     "lap_duration": None if lap == 1 else t,
                     "is_pit_out_lap": lap == 1 or (number == 16 and lap == PIT_LAP + 1),
                 }
@@ -140,3 +147,11 @@ def test_works_with_cleaning_and_pit_loss(laps):
 def test_vsc_open_until_end():
     msgs = [{"date": "a", "lap_number": 40, "message": "VIRTUAL SAFETY CAR DEPLOYED"}]
     assert track_status_by_lap(msgs, 42) == {40: VSC, 41: VSC, 42: VSC}
+
+
+def test_race_time_is_cumulative_and_needs_no_lap_one_duration(laps):
+    ver = laps[laps["Driver"] == "VER"].set_index("LapNumber")["RaceTimeS"]
+    assert ver.is_monotonic_increasing
+    assert ver.loc[2] - ver.loc[1] == pytest.approx(85.10)
+    lec = laps[laps["Driver"] == "LEC"].set_index("LapNumber")["RaceTimeS"]
+    assert lec.loc[1] == pytest.approx(86.0)  # fin du 1er tour = début du 2e

@@ -1,8 +1,8 @@
 import plotly.graph_objects as go
 import pytest
 
+from pitwall.analysis import analyse, drivers_by_finish, stints, undercut
 from pitwall.dashboard import charts, theme
-from pitwall.dashboard.analysis import analyse, drivers_by_finish, stints, undercut
 from pitwall.strategy import Strategy
 from pitwall.synthetic import make_race
 
@@ -46,3 +46,16 @@ def test_every_chart_builds(analysis, laps):
     ]
     for fig in figures:
         assert isinstance(fig, go.Figure) and fig.data
+
+
+def test_season_chart_builds():
+    from pitwall.season import RaceOutcome, season_table
+
+    table = season_table(
+        [
+            RaceOutcome(1, "A", "ok", real_strategy="M 20→H", real_position=4, best_strategy="M 18→H", best_position=3),
+            RaceOutcome(2, "B", "pluie", "inters"),
+        ]
+    )
+    fig = charts.season_positions(table)
+    assert isinstance(fig, go.Figure) and fig.data

@@ -6,10 +6,10 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+from ..analysis import stints
 from ..model import LapTimeModel
 from ..simulate import SimResult
 from . import theme
-from .analysis import stints
 
 LINE_WIDTH = 2
 MARKER_SIZE = 8
@@ -144,4 +144,33 @@ def degradation(model: LapTimeModel) -> go.Figure:
             line=dict(color=theme.COMPOUND[compound], width=LINE_WIDTH),
             hovertemplate="%{y:+.2f} s<extra>" + theme.COMPOUND_LABEL[compound] + "</extra>",
         )
+    return fig
+
+
+def season_positions(table: pd.DataFrame) -> go.Figure:
+    """Place réelle vs meilleure place, course par course (haltères)."""
+    ok = table[table["Statut"] == "ok"]
+    fig = _base("Place à l'arrivée, course par course", "", "Position", height=420)
+    for _, row in ok.iterrows():
+        fig.add_scatter(
+            x=[row["Grand Prix"]] * 2,
+            y=[row["Place réelle"], row["Meilleure place"]],
+            mode="lines",
+            line=dict(color=theme.BORDER, width=3),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    for col, name, color in (("Place réelle", "Réelle", theme.REAL), ("Meilleure place", "Optimale", theme.OPTIMAL)):
+        fig.add_scatter(
+            x=ok["Grand Prix"],
+            y=ok[col],
+            mode="markers",
+            name=name,
+            marker=dict(size=MARKER_SIZE + 4, color=color, line=dict(color=theme.SURFACE, width=2)),
+            customdata=ok[["Stratégie réelle" if col == "Place réelle" else "Meilleure stratégie"]],
+            hovertemplate="%{x} · P%{y}<br>%{customdata[0]}<extra>" + name + "</extra>",
+        )
+    worst = int(max(ok["Place réelle"].max(), ok["Meilleure place"].max())) if len(ok) else 20
+    fig.update_yaxes(range=[worst + 0.5, 0.5], dtick=1, tickprefix="P")
+    fig.update_layout(hovermode="closest")
     return fig
